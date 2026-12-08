@@ -1,0 +1,289 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusBee</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #fff8e1;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #f9a825;
+    }
+
+    #chat {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      min-height: 300px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .bot {
+      background: #ffecb3;
+      padding: 10px;
+      border-radius: 8px;
+      margin: 8px 0;
+    }
+
+    .you {
+      background: #e3f2fd;
+      padding: 10px;
+      border-radius: 8px;
+      margin: 8px 0;
+      text-align: right;
+    }
+
+    #inputRow {
+      max-width: 600px;
+      margin: 12px auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    #question {
+      flex: 1;
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 10px 18px;
+      background: #f9a825;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    /* CAMPUSBEE ANIMATION */
+
+    #bee {
+       position: fixed;
+    z-index: 1000;
+    width: 85px;
+    height: auto;
+    object-fit: contain;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    animation: flyAround 8s ease-in-out forwards;
+    pointer-events: none;
+    }
+
+    @keyframes flyAround {
+      0%   { left: 10%; top: 15%; }
+      15%  { left: 80%; top: 20%; }
+      30%  { left: 75%; top: 75%; }
+      45%  { left: 15%; top: 80%; }
+      60%  { left: 50%; top: 15%; }
+      75%  { left: 85%; top: 50%; }
+      100% { left: 50%; top: 42%; }
+    }
+
+    #welcome {
+      position: fixed;
+      z-index: 999;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, 0);
+      background: white;
+      color: #795000;
+      padding: 18px 24px;
+      border-radius: 18px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      text-align: center;
+      width: min(80%, 340px);
+      opacity: 0;
+      animation: showWelcome 1s ease 8s forwards;
+      pointer-events: auto;
+    }
+
+    @keyframes showWelcome {
+      to { opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Welcome to CampusBee!</h2>
+  <p>Hi! I'm Campus Buddy.</p>
+  <p>How can I help you?</p>
+
+  <button type="button" onclick="startAssistant()">
+    🔊 Start CampusBuddy
+  </button>
+
+  <button type="button" onclick="startListening()">
+    🎤 Talk to CampusBuddy
+  </button>
+</div>
+
+  <div id="chat">
+    <div class="bot">
+      Bzzz! Hi, I'm Campus Buddy. How can I help you?
+    </div>
+  </div>
+
+  <div id="inputRow">
+    <input id="question"
+      placeholder="Ask about events, timetable, or places...">
+    <button onclick="sendQuestion()">Send</button>
+  </div>
+
+  <script>
+    function sendQuestion() {
+      var box = document.getElementById('question');
+      var chat = document.getElementById('chat');
+      var text = box.value.trim();
+
+      if (text === '') return;
+
+      chat.innerHTML += '<div class="you">' + text + '</div>';
+
+      fetch('/api/college-data')
+        .then(response => response.text())
+        .then(data => {
+          const days = [
+            'MONDAY', 'TUESDAY', 'WEDNESDAY',
+            'THURSDAY', 'FRIDAY', 'SATURDAY'
+          ];
+
+          const match = text.toUpperCase().match(
+            /\b(MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY)\b/
+          );
+
+          if (match) {
+            const lines = data.split(/\r?\n/);
+            const start = lines.findIndex(
+              line => line.trim().toUpperCase() === match[0] + ':'
+            );
+
+            if (start !== -1) {
+              let end = lines.findIndex((line, i) =>
+                i > start &&
+                days.includes(line.trim().replace(':', '').toUpperCase())
+              );
+
+              if (end === -1) end = lines.length;
+
+              const timetable = lines
+                .slice(start + 1, end)
+                .filter(line => line.trim());
+
+              chat.innerHTML += '<div class="bot">' +
+                (timetable.length
+                  ? timetable.join('<br>')
+                  : 'No timetable available.') +
+                '</div>';
+            } else {
+              chat.innerHTML +=
+                '<div class="bot">I could not find that day in the timetable.</div>';
+            }
+          } else {
+            chat.innerHTML +=
+              '<div class="bot">Please mention a day, such as Monday or Tuesday.</div>';
+          }
+        })
+        .catch(() => {
+          chat.innerHTML +=
+            '<div class="bot">Sorry, I could not load college information.</div>';
+        });
+
+      box.value = '';
+    }
+    // CampusBuddy welcome voice
+function startAssistant() {
+  playBuzz();
+
+  const message = new SpeechSynthesisUtterance(
+    "Hi! Welcome to CampusBee! I'm Campus Buddy. How can I help you?"
+  );
+
+  const voices = speechSynthesis.getVoices();
+  const cuteVoice = voices.find(voice =>
+    /female/i.test(voice.name) && /en/i.test(voice.lang)
+  );
+
+  if (cuteVoice) message.voice = cuteVoice;
+
+  message.lang = "en-IN";
+  message.pitch = 1.3;
+  message.rate = 0.9;
+  message.volume = 1;
+
+  speechSynthesis.cancel();
+  speechSynthesis.speak(message);
+}
+
+// Gentle buzzing sound
+function playBuzz() {
+  const AudioContext =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContext) return;
+
+  const audio = new AudioContext();
+  const oscillator = audio.createOscillator();
+  const volume = audio.createGain();
+
+  oscillator.type = "sawtooth";
+  oscillator.frequency.value = 130;
+
+  volume.gain.setValueAtTime(0.015, audio.currentTime);
+  volume.gain.exponentialRampToValueAtTime(
+    0.001, audio.currentTime + 1.5
+  );
+
+  oscillator.connect(volume);
+  volume.connect(audio.destination);
+
+  oscillator.start();
+  oscillator.stop(audio.currentTime + 1.5);
+}
+
+
+// Microphone listening
+function startListening() {
+  const Recognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    alert("Voice recognition is not supported in this browser.");
+    return;
+  }
+
+  const recognition = new Recognition();
+  recognition.lang = "en-IN";
+  recognition.interimResults = false;
+
+  recognition.onresult = function(event) {
+    const spokenText = event.results[0][0].transcript;
+
+    document.getElementById("question").value = spokenText;
+
+    sendQuestion();
+  };
+
+  recognition.onerror = function() {
+    alert("I couldn't hear you. Please try again.");
+  };
+
+  recognition.start();
+}
+  </script>
+
+</body>
+</html>
